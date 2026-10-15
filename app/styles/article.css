@@ -1,0 +1,12 @@
+.article { max-width: var(--reading-width); margin-inline: auto; }
+.back { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; min-height: 44px; }
+.back:hover { color: var(--text); }
+.article-header { margin-top: 38px; }
+.article-header h1 { font-size: clamp(30px, 4.4vw, 43px); line-height: 1.4; margin: 18px 0 20px; }
+.article-meta { display: flex; align-items: center; gap: 15px; font-size: 11px; color: var(--muted); }
+.article-meta time { font-family: var(--font-mono); font-size: 10px; }
+.article-header .lead { margin-top: 24px; }
+.article-body { border-top: 1px solid var(--border); margin-top: 38px; padding-top: 35px; white-space: pre-wrap; line-height: 2.05; overflow-wrap: anywhere; font-size: 16px; }
+.article-end { border-top: 1px solid var(--border); margin-top: 50px; padding-top: 25px; display: flex; justify-content: space-between; gap: 20px; color: var(--muted); font-size: 12px; align-items: center; }
+.article .preview-note { margin-top: 20px; }
+@media (max-width: 700px) { .article-header { margin-top: 25px; } .article-body { font-size: 15px; line-height: 2; } }
