@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Icon } from './icons';
+import type { NavItem } from '../../lib/phcms';
 
-const links = [['/', '홈'], ['/posts', '글'], ['/projects', '프로젝트'], ['/about', '소개']];
+// Exact path or a sub-path: '/post' must not light up '/posts'.
+const isCurrent = (pathname: string, href: string) => href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 
-export function Header() {
+export function Header({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<string | undefined>();
@@ -34,7 +36,7 @@ export function Header() {
   return <header className="site-header">
     <Link className="logo" href="/" aria-label="854sw 홈" onClick={() => setOpen(false)}>854sw<span>.</span></Link>
     <nav id="main-navigation" className={open ? 'navigation is-open' : 'navigation'} aria-label="주 메뉴" onKeyDown={event => { if (event.key === 'Escape') { setOpen(false); document.getElementById('menu-toggle')?.focus(); } }}>
-      {links.map(([href, label]) => <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={(href === '/' ? pathname === '/' : pathname.startsWith(href)) ? 'page' : undefined}>{label}</Link>)}
+      {items.map(({ href, label }) => <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={isCurrent(pathname, href) ? 'page' : undefined}>{label}</Link>)}
     </nav>
     <div className="header-actions">
       <Link href="/posts?search=1" className="icon-button" aria-label="글 검색" onClick={() => setOpen(false)}><Icon name="search" /></Link>

@@ -1,83 +1,50 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createContent, isListed, listContents, parsePostForm, parseTopicForm, serviceKey } from './admin-cms.ts';
-import { adminConfig, checkPassword, createSession, loginLocked, recordLoginFailure, resetLoginFailures, verifySession } from './admin-session.ts';
-
-const config = { password: 'correct horse battery', secret: 'x'.repeat(32) };
+import { mediaAttachmentsFor, mergeTopicAttributes, parsePostForm, parseTopicForm, topicNotes, type AdminContent } from './admin-cms.ts';
 const form = (values: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(values)) f.set(k, v); return f; };
-const KEY = `phcms_sk_${'a'.repeat(43)}`;
-
-test('admin config requires a long password and session secret', () => {
-  assert.equal(adminConfig({}), null);
-  assert.equal(adminConfig({ ADMIN_PASSWORD: 'short', ADMIN_SESSION_SECRET: 'x'.repeat(32) }), null);
-  assert.equal(adminConfig({ ADMIN_PASSWORD: config.password, ADMIN_SESSION_SECRET: 'short' }), null);
-  assert.deepEqual(adminConfig({ ADMIN_PASSWORD: config.password, ADMIN_SESSION_SECRET: config.secret }), config);
-});
-
-test('sessions are signed, expire, and are invalidated by a password change', () => {
-  const now = Date.UTC(2026, 11, 13);
-  const token = createSession(config, now);
-  assert.ok(verifySession(config, token, now + 1000));
-  assert.ok(!verifySession(config, token, now + 13 * 3600 * 1000), 'expired');
-  assert.ok(!verifySession({ ...config, password: 'another long password' }, token, now), 'password changed');
-  assert.ok(!verifySession({ ...config, secret: 'y'.repeat(32) }, token, now), 'secret changed');
-  const [expires, signature] = token.split('.');
-  assert.ok(!verifySession(config, `${Number(expires) + 9999}.${signature}`, now), 'extended expiry');
-  for (const bad of [undefined, '', 'abc', `${expires}.`, `${token}.x`]) assert.ok(!verifySession(config, bad, now));
-  assert.ok(checkPassword(config, config.password));
-  assert.ok(!checkPassword(config, 'wrong'));
-});
-
-test('login is throttled after repeated failures', () => {
-  resetLoginFailures();
-  const now = Date.now();
-  for (let i = 0; i < 5; i++) { assert.ok(!loginLocked(now)); recordLoginFailure(now); }
-  assert.ok(loginLocked(now));
-  assert.ok(!loginLocked(now + 11 * 60 * 1000), 'window expires');
-  resetLoginFailures();
-});
 
 test('post and topic forms are validated before reaching PH-CMS', () => {
-  const ok = parsePostForm(form({ title: ' 제목 ', slug: 'hello-world', summary: '', parentUid: 'cnt_t', status: 'published', text: 'a\r\nb' }));
-  assert.deepEqual(ok, { ok: true, value: { type: 'post', title: '제목', slug: 'hello-world', summary: null, parentUid: 'cnt_t', status: 'published', text: 'a\nb' } });
+  const blocks = { schemaVersion: 1, blocks: [{ id: 'a', type: 'richText', doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '본문' }] }] } }] };
+  const ok = parsePostForm(form({ title: ' 제목 ', slug: 'hello-world', summary: '', parentUid: 'cnt_t', status: 'published', tags: ' #Next.js, 회고,, 회고 ', contentBlocks: JSON.stringify(blocks) }));
+  assert.deepEqual(ok, { ok: true, value: { type: 'post', title: '제목', slug: 'hello-world', summary: null, parentUid: 'cnt_t', status: 'published', tags: ['Next.js', '회고'], contentBlocks: blocks, text: '본문' } });
+  const empty = parsePostForm(form({ title: 't', slug: 'ok', parentUid: 'x', status: 'draft', contentBlocks: '' }));
+  assert.ok(empty.ok && empty.value.contentBlocks === null && empty.value.text === '');
+  assert.equal(parsePostForm(form({ title: 't', slug: 'ok', parentUid: 'x', status: 'draft', contentBlocks: '{bad' })).ok, false);
+  const unsafe = { schemaVersion: 1, blocks: [{ id: 'a', type: 'richText', doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] }] }] } }] };
+  assert.equal(parsePostForm(form({ title: 't', slug: 'ok', parentUid: 'x', status: 'draft', contentBlocks: JSON.stringify(unsafe) })).ok, false);
+  assert.equal(parsePostForm(form({ title: 't', slug: 'ok', parentUid: 'x', status: 'draft', tags: Array.from({ length: 21 }, (_, i) => `t${i}`).join(',') })).ok, false);
   assert.equal(parsePostForm(form({ title: 't', slug: 'Bad Slug', parentUid: 'x', status: 'draft' })).ok, false);
   assert.equal(parsePostForm(form({ title: 't', slug: 'ok', parentUid: '', status: 'draft' })).ok, false);
   assert.equal(parsePostForm(form({ title: 't', slug: 'ok', parentUid: 'x', status: 'deleted' })).ok, false);
   assert.equal(parsePostForm(form({ title: '', slug: 'ok', parentUid: 'x', status: 'draft' })).ok, false);
-  assert.deepEqual(parseTopicForm(form({ title: 'Article', slug: 'article' })), { ok: true, value: { type: 'topic', title: 'Article', slug: 'article', status: 'draft' } });
+  assert.deepEqual(parseTopicForm(form({ title: 'Article', slug: 'article' })), { ok: true, value: { type: 'topic', title: 'Article', slug: 'article', status: 'draft', sortOrder: 0,
+    settings: { showInNav: false, displayMode: 'list', navLabel: null } } });
+  assert.deepEqual(parseTopicForm(form({ title: '소개', slug: 'about', status: 'published', showInNav: 'on', displayMode: 'single', navLabel: ' 나 ', sortOrder: '-3' })),
+    { ok: true, value: { type: 'topic', title: '소개', slug: 'about', status: 'published', sortOrder: -3, settings: { showInNav: true, displayMode: 'single', navLabel: '나' } } });
   assert.equal(parseTopicForm(form({ title: 'Article', slug: '-x' })).ok, false);
+  assert.equal(parseTopicForm(form({ title: 'A', slug: 'admin' })).ok, false, 'reserved slug');
+  assert.equal(parseTopicForm(form({ title: 'A', slug: 'a', sortOrder: '1.5' })).ok, false);
+  const unknownMode = parseTopicForm(form({ title: 'A', slug: 'a', displayMode: 'grid' }));
+  assert.ok(unknownMode.ok && unknownMode.value.settings.displayMode === 'list', 'unknown displayMode falls back to list');
 });
 
-test('admin CMS calls use the service key server-side and fail closed without it', async () => {
-  const prior = { fetch: globalThis.fetch, base: process.env.PHCMS_API_BASE_URL, key: process.env.PHCMS_SERVICE_KEY };
-  process.env.PHCMS_API_BASE_URL = 'https://cms.example/api/v2';
-  const seen: { url: string; init?: RequestInit }[] = [];
-  globalThis.fetch = async (input, init) => {
-    seen.push({ url: String(input), init });
-    if (init?.method === 'POST') return Response.json({ uid: 'cnt_new' }, { status: 201 });
-    return Response.json({ content: [{ uid: 'cnt_1', type: 'topic' }, { uid: 'cnt_2', type: 'post' }], totalPages: 1 });
-  };
-  try {
-    delete process.env.PHCMS_SERVICE_KEY;
-    await assert.rejects(listContents('topic'), /HTTP 0/);
-    assert.equal(seen.length, 0, 'no request without a key');
-    process.env.PHCMS_SERVICE_KEY = 'not-a-key';
-    assert.equal(serviceKey(), null);
-    process.env.PHCMS_SERVICE_KEY = KEY;
-    assert.deepEqual((await listContents('topic')).map(t => t.uid), ['cnt_1']);
-    await createContent({ type: 'topic', title: 'T', slug: 't' });
-    globalThis.fetch = async (input, init) => {
-      seen.push({ url: String(input), init });
-      return Response.json({ content: new URL(String(input)).searchParams.get('uids') === 'cnt_mine' ? [{ uid: 'cnt_mine' }] : [] });
-    };
-    assert.equal(await isListed('cnt_mine'), true);
-    assert.equal(await isListed('cnt_other'), false);
-    assert.ok(seen.every(s => new Headers(s.init?.headers).get('authorization') === `Bearer ${KEY}`));
-    assert.ok(seen.every(s => s.url.startsWith('https://cms.example/api/v2/channels/854sw-blog/contents')));
-  } finally {
-    globalThis.fetch = prior.fetch;
-    for (const [name, value] of [['PHCMS_API_BASE_URL', prior.base], ['PHCMS_SERVICE_KEY', prior.key]] as const) {
-      if (value === undefined) delete process.env[name]; else process.env[name] = value;
-    }
-  }
+test('topic attributes merge keeps unknown keys; media attachments keep existing and add referenced', () => {
+  assert.deepEqual(mergeTopicAttributes({ color: 'red', navLabel: 'old', showInNav: true }, { showInNav: false, displayMode: 'single', navLabel: null }),
+    { color: 'red', showInNav: false, displayMode: 'single' });
+  assert.deepEqual(mergeTopicAttributes(['bad'], { showInNav: true, displayMode: 'list', navLabel: '글' }), { showInNav: true, displayMode: 'list', navLabel: '글' });
+  const blocks = { schemaVersion: 1, blocks: [{ id: 'i', type: 'image', mediaUid: 'm2' }] };
+  assert.deepEqual(mediaAttachmentsFor(blocks, [{ uid: 'm1' }, { uid: 'm2' }]), ['m1', 'm2']);
+  assert.deepEqual(mediaAttachmentsFor(blocks), ['m2']);
+  assert.equal(mediaAttachmentsFor(null), undefined);
+});
+
+test('topic notes warn about empty or ambiguous single topics and menu overflow', () => {
+  const t = (uid: string, attributes: Record<string, unknown>, status = 'published'): AdminContent => ({ uid, type: 'topic', title: uid, slug: uid, summary: null, status: status as 'published', published_at: null, updated_at: '', detail: { text: null, attributes } });
+  const p = (uid: string, parent: string, status = 'published'): AdminContent => ({ uid, type: 'post', title: uid, slug: uid, summary: null, status: status as 'published', published_at: null, updated_at: '', parent: { uid: parent, type: 'topic', slug: parent } });
+  const topics = [t('a', { displayMode: 'single', showInNav: true }), t('b', { displayMode: 'single', showInNav: true }), t('c', { displayMode: 'single', showInNav: true }), t('d', { showInNav: true }), t('e', { showInNav: true })];
+  const notes = topicNotes(topics, [p('1', 'b'), p('2', 'b'), p('3', 'c'), p('4', 'a', 'draft')]);
+  assert.match(notes.byTopic.get('a') ?? '', /404/);
+  assert.match(notes.byTopic.get('b') ?? '', /2개/);
+  assert.equal(notes.byTopic.has('c'), false);
+  assert.match(notes.nav ?? '', /5개/);
 });

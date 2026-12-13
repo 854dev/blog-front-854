@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { listContents } from '../../../../lib/admin-cms';
 import { requireAdmin } from '../../auth';
-import { PostForm } from '../../forms';
+import { PostForm } from '../../post-form';
 
 export default async function NewPost() {
   await requireAdmin();

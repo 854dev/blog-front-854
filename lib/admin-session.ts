@@ -1,59 +1,58 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-
-// Stateless admin session: the browser holds only `<expiry>.<signature>`, never a PH-CMS credential.
-// The signing key includes ADMIN_PASSWORD, so changing the password signs everyone out.
-export const SESSION_COOKIE = 'blog_admin_session';
-export const SESSION_TTL_SECONDS = 12 * 60 * 60;
-
-export type AdminConfig = { password: string; secret: string };
-
-export function adminConfig(env: Record<string, string | undefined> = process.env): AdminConfig | null {
-  const password = env.ADMIN_PASSWORD;
-  const secret = env.ADMIN_SESSION_SECRET;
-  if (!password || password.length < 12 || !secret || secret.length < 32) return null;
-  return { password, secret };
+// No CMS credentials enter client components. CMS validates JWT signatures and current roles.
+export const ACCESS_COOKIE = 'blog_admin_access';
+export const REFRESH_COOKIE = 'blog_admin_refresh';
+export const ACCESS_TTL = 900;
+export const REFRESH_TTL = 604800;
+export type Tokens = { accessToken: string; refreshToken: string };
+export type AdminUser = { uid: string; role: string[]; status: string };
+export class AuthError extends Error {
+  readonly status: number;
+  constructor(status: number) { super('CMS authentication failed'); this.status = status; }
 }
-
-function sign(config: AdminConfig, payload: string): string {
-  return createHmac('sha256', `${config.secret}\0${config.password}`).update(`v1.${payload}`).digest('base64url');
+export function cmsUrl(path: string): string {
+  const base = process.env.PHCMS_API_BASE_URL;
+  if (!base) throw new Error('PHCMS_API_BASE_URL is required');
+  return `${base.replace(/\/$/, '')}/${path.replace(/^\//, '')}`;
 }
-
-function same(a: string, b: string): boolean {
-  // Hash first so the comparison is constant-time regardless of input length.
-  return timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
+export async function cmsFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(cmsUrl(path), { ...init, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000) });
 }
-
-export function checkPassword(config: AdminConfig, input: string): boolean {
-  return same(input, config.password);
+export function isAdminUser(user: unknown): user is AdminUser {
+  const u = user as Partial<AdminUser> | null;
+  return !!u && typeof u.uid === 'string' && u.status === 'active' && Array.isArray(u.role) && u.role.includes('admin');
 }
-
-export function createSession(config: AdminConfig, now = Date.now()): string {
-  const expires = String(Math.floor(now / 1000) + SESSION_TTL_SECONDS);
-  return `${expires}.${sign(config, expires)}`;
+export async function inspectAccess(access: string): Promise<AdminUser> {
+  const response = await cmsFetch('auth/me', { headers: { authorization: `Bearer ${access}` } });
+  if (!response.ok) throw new AuthError(response.status);
+  const user: unknown = await response.json();
+  if (!isAdminUser(user)) throw new AuthError(403);
+  return user;
 }
-
-export function verifySession(config: AdminConfig, token: string | undefined, now = Date.now()): boolean {
-  if (!token) return false;
-  const [expires, signature, extra] = token.split('.');
-  if (!expires || !signature || extra !== undefined || !/^\d{1,12}$/.test(expires)) return false;
-  if (Number(expires) * 1000 <= now) return false;
-  return same(signature, sign(config, expires));
+function tokenPair(value: unknown): Tokens {
+  const t = value as Partial<Tokens> | null;
+  if (!t || typeof t.accessToken !== 'string' || !t.accessToken || typeof t.refreshToken !== 'string' || !t.refreshToken) throw new AuthError(401);
+  return { accessToken: t.accessToken, refreshToken: t.refreshToken };
 }
-
-// Global (not per-IP) throttle: client IP headers can be forged, and there is a single admin.
-const failures: number[] = [];
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_FAILURES = 5;
-
-export function loginLocked(now = Date.now()): boolean {
-  while (failures.length && failures[0] <= now - WINDOW_MS) failures.shift();
-  return failures.length >= MAX_FAILURES;
+export async function loginCms(email: string, password: string): Promise<Tokens> {
+  const response = await cmsFetch('auth/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) });
+  if (!response.ok) throw new AuthError(response.status);
+  const body = await response.json();
+  if (!isAdminUser(body.user)) throw new AuthError(403);
+  return tokenPair(body);
 }
-
-export function recordLoginFailure(now = Date.now()): void {
-  failures.push(now);
+export async function refreshCms(refreshToken: string): Promise<Tokens> {
+  const response = await cmsFetch('auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ refreshToken }) });
+  if (!response.ok) throw new AuthError(response.status);
+  const pair = tokenPair(await response.json());
+  await inspectAccess(pair.accessToken); // Refresh alone does not require the current admin role.
+  return pair;
 }
-
-export function resetLoginFailures(): void {
-  failures.length = 0;
+export async function resolveAdminSession(access: string | undefined, refresh: string | undefined, canRefresh: boolean): Promise<{ accessToken: string; tokens?: Tokens }> {
+  if (access) {
+    try { await inspectAccess(access); return { accessToken: access }; }
+    catch (error) { if (!(error instanceof AuthError) || error.status !== 401) throw error; }
+  }
+  if (!canRefresh || !refresh) throw new AuthError(401);
+  const tokens = await refreshCms(refresh); // Exactly one attempt; 403 never reaches here.
+  return { accessToken: tokens.accessToken, tokens };
 }

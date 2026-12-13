@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getContent, listContents } from '../../../../lib/admin-cms';
+import { getContent, listContents, topicNotes, topicSettings } from '../../../../lib/admin-cms';
 import { removeTopic } from '../../actions';
 import { requireAdmin } from '../../auth';
 import { ConfirmButton, TopicForm } from '../../forms';
@@ -12,6 +12,8 @@ export default async function EditTopic({ params, searchParams }: { params: Prom
   const [topic, posts] = await Promise.all([getContent(uid), listContents('post')]);
   if (!topic || topic.type !== 'topic') notFound();
   const children = posts.filter(post => post.parent?.uid === topic.uid);
+  const note = topicNotes([topic], posts).byTopic.get(topic.uid);
+  const settings = topicSettings(topic.detail?.attributes);
   return <>
     <Notice saved={query.saved} error={query.error} />
     <div className="admin-card">
@@ -20,7 +22,10 @@ export default async function EditTopic({ params, searchParams }: { params: Prom
         <div><dt>상태</dt><dd><StatusBadge status={topic.status} /></dd></div>
         <div><dt>글</dt><dd>{children.length}</dd></div>
         <div><dt>수정일</dt><dd>{formatDate(topic.updated_at)}</dd></div>
+        {topic.status === 'published' && topic.slug && <div><dt>공개 주소</dt><dd><Link href={`/${topic.slug}`}>/{topic.slug}</Link></dd></div>}
       </dl>
+      {note && <p className="admin-alert" role="status">{note}</p>}
+      {settings.displayMode === 'single' && <p className="admin-help">한 페이지 토픽의 글은 /posts 목록·검색·RSS에 나오지 않고 /{topic.slug}에서 본문으로 보입니다. slug가 about·projects면 해당 정적 페이지를 대신합니다.</p>}
       <p className="admin-help">토픽을 비공개·임시저장으로 바꾸면 그 아래 글도 공개 화면과 PH-CMS 공개 API에서 보이지 않습니다.</p>
       <TopicForm topic={topic} />
     </div>

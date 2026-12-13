@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { listContents } from '../../lib/admin-cms';
+import { listContents, topicNotes, topicSettings } from '../../lib/admin-cms';
 import { requireAdmin } from './auth';
 import { TopicForm } from './forms';
 import { formatDate, Notice, StatusBadge, StatusButtons } from './ui';
@@ -10,6 +10,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const counts = new Map<string, number>();
   for (const post of posts) if (post.parent) counts.set(post.parent.uid, (counts.get(post.parent.uid) ?? 0) + 1);
   const topicTitle = new Map(topics.map(topic => [topic.uid, topic.title]));
+  const notes = topicNotes(topics, posts);
   return <>
     <Notice saved={params.saved} error={params.error} />
     <div className="admin-card">
@@ -28,13 +29,16 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     </div>
     <div className="admin-card">
       <div className="admin-heading"><h2>토픽<span className="section-dot">.</span></h2></div>
-      <p className="admin-help">글은 발행된 토픽 아래에 있어야 공개됩니다.</p>
+      <p className="admin-help">글은 발행된 토픽 아래에 있어야 공개됩니다. 목록(list) 토픽은 /slug에서 글 목록을, 한 페이지(single) 토픽은 글 하나의 본문을 보여 줍니다.</p>
+      {notes.nav && <p className="admin-alert" role="status">{notes.nav}</p>}
       {topics.length > 0 && <div className="admin-table-wrap"><table className="admin-table">
-        <thead><tr><th>이름</th><th>slug</th><th>상태</th><th>글</th><th><span className="sr-only">동작</span></th></tr></thead>
-        <tbody>{topics.map(topic => <tr key={topic.uid}>
-          <td><Link href={`/admin/topics/${encodeURIComponent(topic.uid)}`}>{topic.title}</Link></td><td><code>{topic.slug}</code></td><td><StatusBadge status={topic.status} /></td>
+        <thead><tr><th>순서</th><th>이름</th><th>slug</th><th>방식</th><th>메뉴</th><th>상태</th><th>글</th><th><span className="sr-only">동작</span></th></tr></thead>
+        <tbody>{topics.map(topic => { const settings = topicSettings(topic.detail?.attributes); return <tr key={topic.uid}>
+          <td>{topic.sort_order ?? 0}</td>
+          <td><Link href={`/admin/topics/${encodeURIComponent(topic.uid)}`}>{topic.title}</Link>{notes.byTopic.get(topic.uid) && <small className="admin-warn">{notes.byTopic.get(topic.uid)}</small>}</td><td><code>{topic.slug}</code></td>
+          <td>{settings.displayMode === 'single' ? '한 페이지' : '목록'}</td><td>{settings.showInNav ? settings.navLabel ?? '표시' : '—'}</td><td><StatusBadge status={topic.status} /></td>
           <td>{counts.get(topic.uid) ?? 0}</td><td><StatusButtons item={topic} /></td>
-        </tr>)}</tbody>
+        </tr>; })}</tbody>
       </table></div>}
       <TopicForm />
     </div>

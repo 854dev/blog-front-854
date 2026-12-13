@@ -26,7 +26,6 @@ const notices: Record<string, string> = {
 };
 const errors: Record<string, string> = {
   invalid: '요청이 올바르지 않습니다.',
-  ownership: '서비스 키 계정 소유가 아닌 항목이라 비공개·임시저장으로 바꾸면 관리 목록에서 사라집니다. 상태를 되돌렸습니다. README의 --adopt-to로 소유권을 옮겨 주세요.',
   'topic-has-posts': '이 토픽에 글이 있어 삭제하지 않았습니다. 글을 먼저 다른 토픽으로 옮기거나 삭제해 주세요.', status: '상태를 바꾸지 못했습니다. 서버 로그를 확인해 주세요.', delete: '삭제하지 못했습니다. 서버 로그를 확인해 주세요.',
 };
 

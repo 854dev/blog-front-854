@@ -15,7 +15,7 @@ svg { flex-shrink: 0; }
 .logo { font-size: 27px; font-weight: 750; letter-spacing: -.09em; line-height: 1; }
 .logo span, .footer-logo span, .section-dot { color: var(--accent); }
 .navigation { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface); border-radius: 50px; padding: 4px 9px; position: absolute; left: 50%; transform: translateX(-50%); }
-.navigation a { min-width: 54px; padding: 8px 14px; font-size: 12px; text-align: center; color: var(--muted); position: relative; white-space: nowrap; }
+.navigation a { min-width: 54px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; padding: 8px 14px; font-size: 12px; text-align: center; color: var(--muted); position: relative; white-space: nowrap; }
 .navigation a[aria-current] { color: var(--text); font-weight: 600; }
 .navigation a[aria-current]::after { content: ''; position: absolute; bottom: 4px; left: calc(50% - 6px); height: 2px; width: 12px; border-radius: 2px; background: var(--accent); }
 .navigation a:hover { color: var(--text); }
@@ -87,6 +87,12 @@ main { min-height: calc(100vh - 290px); }
 .filters button[aria-pressed='true'] { border-color: var(--border); color: var(--text); background: var(--surface); }
 .filters button:hover { color: var(--text); }
 .filters button span { margin-left: 4px; font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+.tag-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 22px; margin-top: -8px; }
+.tag-filters button { font-size: 11px; padding: 6px 11px; border: 1px solid var(--border); border-radius: 30px; color: var(--muted); min-height: 32px; }
+.tag-filters button[aria-pressed='true'] { color: var(--background); background: var(--text); border-color: var(--text); }
+.tag-filters button:hover { color: var(--text); }
+.tag-filters button[aria-pressed='true']:hover { color: var(--background); }
+.tag-filters button span { margin-left: 3px; font-family: var(--font-mono); font-size: 10px; opacity: .7; }
 .result-count { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .empty-state { border-block: 1px solid var(--border); padding: 55px 20px; text-align: center; font-size: 15px; }
 .empty-state p + p { font-size: 13px; margin-top: 8px; }

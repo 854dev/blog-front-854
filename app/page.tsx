@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getPosts } from '../lib/phcms';
+import { listedPosts, loadSite } from '../lib/phcms';
 import { isPreview } from '../lib/site';
 import { PostList } from './post-list';
 import { Landscape } from './components/landscape';
@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 export default async function Home() {
-  const result = await getPosts().then(posts => ({ posts, failed: false })).catch(() => ({ posts: [], failed: true }));
+  const result = await loadSite().then(site => ({ posts: listedPosts(site), failed: false })).catch(() => ({ posts: [], failed: true }));
   return <>
     <section className="hero" aria-labelledby="hero-title"><Landscape /><div className="hero-inner">
       <div className="hero-copy"><p className="eyebrow"><span className="tiny-line" /> A DEVELOPER’S NOTEBOOK</p>
