@@ -155,15 +155,13 @@ export function topicHref(topic: Pick<Topic, 'slug'>): string {
 }
 
 export type NavItem = { href: string; label: string };
-export const DEFAULT_NAV: NavItem[] = [{ href: '/', label: '홈' }, { href: '/posts', label: '글' }, { href: '/projects', label: '프로젝트' }, { href: '/about', label: '소개' }];
+export const DEFAULT_NAV: NavItem[] = [{ href: '/', label: '홈' }, { href: '/about', label: '소개' }];
 
-/** Header menu: fixed items, then nav topics in sort_order, then static pages no topic has claimed. */
+/** Header menu: fixed Home, then nav topics in sort_order, then fixed About. */
 export function navItems(site: Site): NavItem[] {
-  const topics = site.topics.filter(topic => topic.settings.showInNav && !RESERVED_TOPIC_SLUGS.has(topic.slug) && TOPIC_SLUG.test(topic.slug) &&
+  const topics = site.topics.filter(topic => topic.slug !== 'about' && topic.settings.showInNav && !RESERVED_TOPIC_SLUGS.has(topic.slug) && TOPIC_SLUG.test(topic.slug) &&
     (topic.settings.displayMode === 'list' || postsOfTopic(site, topic).length > 0)).slice(0, MAX_NAV_TOPICS);
-  const claimed = new Set(site.topics.map(topic => topic.slug));
-  const statics = DEFAULT_NAV.filter(item => REPLACEABLE_PAGES.some(slug => item.href === `/${slug}` && !claimed.has(slug)));
-  return [DEFAULT_NAV[0], DEFAULT_NAV[1], ...topics.map(topic => ({ href: topicHref(topic), label: topic.settings.navLabel ?? topic.title })), ...statics];
+  return [DEFAULT_NAV[0], ...topics.map(topic => ({ href: topicHref(topic), label: topic.settings.navLabel ?? topic.title })), DEFAULT_NAV[1]];
 }
 
 export async function getPostDetail(uid: string): Promise<Post | null> {
