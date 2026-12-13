@@ -1,13 +1,15 @@
 // Creates the PH-CMS 854sw-blog channel and its hierarchy/policy once.
-// PHCMS_API_BASE_URL=... PHCMS_ADMIN_EMAIL=... PHCMS_ADMIN_PASSWORD=... node scripts/setup-phcms.mjs
+// PHCMS_API_BASE_URL=... PHCMS_ADMIN_TOKEN=<jwt> node scripts/setup-phcms.mjs
+// (or PHCMS_API_BASE_URL=... PHCMS_ADMIN_EMAIL=... PHCMS_ADMIN_PASSWORD=... node scripts/setup-phcms.mjs)
 // Existing channels are never overwritten. /admin now uses interactive CMS JWT login.
 
 const CHANNEL = '854sw-blog';
 const base = process.env.PHCMS_API_BASE_URL?.replace(/\/$/, '');
+const providedToken = process.env.PHCMS_ADMIN_TOKEN?.replace(/^Bearer\s+/i, '').trim();
 const email = process.env.PHCMS_ADMIN_EMAIL;
 const password = process.env.PHCMS_ADMIN_PASSWORD;
-if (!base || !email || !password) {
-  console.error('PHCMS_API_BASE_URL, PHCMS_ADMIN_EMAIL, PHCMS_ADMIN_PASSWORD are required');
+if (!base || (!providedToken && (!email || !password))) {
+  console.error('PHCMS_API_BASE_URL and either PHCMS_ADMIN_TOKEN or (PHCMS_ADMIN_EMAIL, PHCMS_ADMIN_PASSWORD) are required');
   process.exit(1);
 }
 
@@ -25,8 +27,7 @@ function expect(result, ...ok) {
   return result.data;
 }
 
-const login = expect(await call('/auth/admin/login', { method: 'POST', body: { email, password } }), 200);
-const token = login.accessToken;
+const token = providedToken || expect(await call('/auth/admin/login', { method: 'POST', body: { email, password } }), 200).accessToken;
 
 const existing = await call(`/channels/s/${CHANNEL}`);
 if (existing.status === 200) {
