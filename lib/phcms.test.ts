@@ -67,12 +67,12 @@ test('single topics leave lists; nav follows settings, order, limits and static 
     topic('about', { showInNav: true, displayMode: 'single' }, 2),
     topic('empty', { showInNav: true, displayMode: 'single' }, 3),
     topic('hidden', {}, 4),
-    topic('posts', { showInNav: true }, 5),
+    topic('admin', { showInNav: true }, 5),
   ], [post('a', 'notes'), post('b', 'about'), post('c', 'hidden'), post('d', 'unknown')]);
   assert.deepEqual(listedPosts(site).map(p => p.uid), ['a', 'c', 'd']);
   assert.deepEqual(site.posts.find(p => p.uid === 'a')?.topic, { slug: 'notes', title: 'NOTES' });
   assert.deepEqual(postsOfTopic(site, site.topics[1]).map(p => p.uid), ['b']);
-  // 'empty' (single, no post), 'posts' (reserved), and 'about' (fixed) are not duplicated in the menu.
+  // 'empty' (single, no post), 'admin' (reserved), and 'about' (fixed) are not duplicated in the menu.
   assert.deepEqual(navItems(site), [{ href: '/', label: '홈' }, { href: '/notes', label: '노트' }, { href: '/about', label: '소개' }]);
   const many = withTopics(['a', 'b', 'c', 'd', 'e', 'f'].map((slug, i) => topic(slug, { showInNav: true }, i)), []);
   assert.equal(navItems(many).length, 1 + 4 + 1);

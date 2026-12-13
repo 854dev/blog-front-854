@@ -36,7 +36,7 @@ export type Post = {
 };
 
 // Topic slugs that can never be topic pages: these paths belong to the app.
-export const RESERVED_TOPIC_SLUGS = new Set(['admin', 'posts', 'api', 'rss', 'sitemap', 'robots', 'icon']);
+export const RESERVED_TOPIC_SLUGS = new Set(['admin', 'api', 'rss', 'sitemap', 'robots', 'icon']);
 // Static pages a published single topic with the same slug may replace.
 export const REPLACEABLE_PAGES = ['about', 'projects'] as const;
 export const TOPIC_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
