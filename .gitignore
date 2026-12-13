@@ -4,3 +4,4 @@ out/
 *.tsbuildinfo
 artifacts/*.png
 .env*
+!.env.example

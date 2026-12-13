@@ -12,6 +12,7 @@ test('only public posts with a public topic are displayed and detail is rechecke
   let detailStatus = 'published';
   globalThis.fetch = async (input) => {
     const url = String(input);
+    assert.ok(url.startsWith('https://cms.example/api/channels/854sw-blog/contents'), url);
     if (url.includes('/contents/cnt_1')) return detailStatus === 'missing' ? new Response(null, { status: 404 }) : Response.json({ ...publicPost, status: detailStatus, detail: { text: 'hello' } });
     return Response.json({ content: [publicPost, { ...publicPost, uid: 'cnt_2', parent_content: { status: 'draft' } },
       { ...publicPost, uid: 'cnt_3', status: 'private' }], totalPages: 1 });

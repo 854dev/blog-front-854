@@ -1,6 +1,6 @@
 import { isPreview } from './site.ts';
 
-const CHANNEL = '854sw-blog';
+export const CHANNEL = '854sw-blog';
 const PAGE_SIZE = 100;
 
 export type Post = {
@@ -25,10 +25,14 @@ function isPublicPost(value: unknown): value is Post {
     p.parent?.type === 'topic' && p.parent_content?.status === 'published';
 }
 
-async function get(path: string): Promise<unknown> {
+export function apiUrl(path: string): URL {
   const base = process.env.PHCMS_API_BASE_URL ?? (process.env.NODE_ENV === 'development' ? 'http://localhost:8000/api' : undefined);
   if (!base) throw new Error('PHCMS_API_BASE_URL is required');
-  const url = new URL(`${base.replace(/\/$/, '')}/${path.replace(/^\//, '')}`);
+  return new URL(`${base.replace(/\/$/, '')}/channels/${CHANNEL}/${path.replace(/^\//, '')}`);
+}
+
+async function get(path: string): Promise<unknown> {
+  const url = apiUrl(path);
   // The base URL is server configuration, never a user-controlled URL.
   const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
   if (response.status === 404 && path.startsWith('contents/')) return null;
@@ -40,7 +44,7 @@ export async function getPosts(): Promise<Post[]> {
   if (isPreview) return (await import('./preview.ts')).previewPosts;
   const posts: Post[] = [];
   for (let page = 1; ; page++) {
-    const params = new URLSearchParams({ channelSlug: CHANNEL, type: 'post', status: 'published',
+    const params = new URLSearchParams({ type: 'post', status: 'published',
       withParent: 'true', orderBy: 'published_at', orderDir: 'desc', limit: String(PAGE_SIZE), page: String(page) });
     const result = await get(`contents?${params}`) as { content?: unknown[]; totalPages?: number };
     if (!Array.isArray(result.content) || typeof result.totalPages !== 'number') throw new Error('Invalid PH-CMS response');
